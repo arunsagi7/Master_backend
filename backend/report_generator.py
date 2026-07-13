@@ -170,6 +170,18 @@ class ReportGenerator:
         booked_impressions = reach_data.actual_impressions  # Match actual for 100% pacing
         complete_views = int(round(campaign.complete_views or 0))
 
+        # Calculate CTR: Link Clicks / Actual Impressions
+        ctr = (reach_data.link_clicks / reach_data.actual_impressions) if reach_data.actual_impressions > 0 else 0
+        
+        # Calculate VCR: Actual Impressions / Complete Views
+        vcr = (reach_data.actual_impressions / complete_views) if complete_views > 0 else 0
+        
+        # Calculate Amount Spent: placeholder (can be configured)
+        amount_spent = 0
+        
+        # Calculate Investment: Amount Spent * Reach
+        investment = amount_spent * reach_data.reach if amount_spent > 0 else 0
+
         values = [
             self.selected_platform,
             self.selected_format,
@@ -184,11 +196,11 @@ class ReportGenerator:
             reach_data.reach,
             reach_data.frequency,
             reach_data.link_clicks,
-            f'=IFERROR(N{row}/I{row},0)',  # CTR
+            ctr,  # CTR - calculated value
             complete_views,
-            f'=IFERROR(I{row}/P{row},0)',  # VCR: Actual Impression / Complete Views
-            f'=S{row}*K{row}',
-            None,
+            vcr,  # VCR - calculated value
+            amount_spent,
+            investment,
         ]
 
         formats = [
@@ -389,15 +401,21 @@ class ReportGenerator:
     ):
         row = self.current_row
 
+        # Calculate VCR: Impressions / Complete Views
+        vcr = (impressions / complete_views) if complete_views > 0 else 0
+        
+        # Calculate CTR: Clicks / Impressions
+        ctr = (clicks / impressions) if impressions > 0 else 0
+
         values = [
             label,
             impressions,
             reach,
             self.FREQUENCY,
             complete_views,
-            f'=IFERROR(C{row}/F{row},0)',  # VCR: Actual Impression / Complete Views
+            vcr,  # VCR - calculated value
             clicks,
-            f'=IFERROR(H{row}/C{row},0)',  # CTR
+            ctr,  # CTR - calculated value
             '-' if is_amount_dash else None,
         ]
 
