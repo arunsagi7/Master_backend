@@ -170,18 +170,6 @@ class ReportGenerator:
         booked_impressions = reach_data.actual_impressions  # Match actual for 100% pacing
         complete_views = int(round(campaign.complete_views or 0))
 
-        # Calculate CTR: Link Clicks / Actual Impressions
-        ctr = (reach_data.link_clicks / reach_data.actual_impressions) if reach_data.actual_impressions > 0 else 0
-        
-        # Calculate VCR: Actual Impressions / Complete Views
-        vcr = (reach_data.actual_impressions / complete_views) if complete_views > 0 else 0
-        
-        # Calculate Amount Spent: placeholder (can be configured)
-        amount_spent = 0
-        
-        # Calculate Investment: Amount Spent * Reach
-        investment = amount_spent * reach_data.reach if amount_spent > 0 else 0
-
         values = [
             self.selected_platform,
             self.selected_format,
@@ -196,11 +184,11 @@ class ReportGenerator:
             reach_data.reach,
             reach_data.frequency,
             reach_data.link_clicks,
-            ctr,  # CTR - calculated value
+            f'=IFERROR(M{row}/H{row},0)',  # CTR: Link Click / Actual Impressions
             complete_views,
-            vcr,  # VCR - calculated value
-            amount_spent,
-            investment,
+            f'=IFERROR(H{row}/O{row},0)',  # VCR: Actual Impression / Complete Views
+            0,  # Amount Spent
+            f'=Q{row}*K{row}',  # Investment: Amount Spent * Reach
         ]
 
         formats = [
@@ -288,7 +276,7 @@ class ReportGenerator:
         ]
 
         for idx, value in enumerate(values, start=2):
-            self._set_cell(
+            cell = self._set_cell(
                 row,
                 idx,
                 value,
@@ -298,6 +286,9 @@ class ReportGenerator:
                 border=self.THIN_BORDER,
                 number_format=formats[idx - 2],
             )
+            # Ensure formulas are stored as formulas, not text
+            if isinstance(value, str) and value.startswith('='):
+                cell.data_type = 'f'
 
         self.current_row += 1
 
@@ -401,21 +392,15 @@ class ReportGenerator:
     ):
         row = self.current_row
 
-        # Calculate VCR: Impressions / Complete Views
-        vcr = (impressions / complete_views) if complete_views > 0 else 0
-        
-        # Calculate CTR: Clicks / Impressions
-        ctr = (clicks / impressions) if impressions > 0 else 0
-
         values = [
             label,
             impressions,
             reach,
             self.FREQUENCY,
             complete_views,
-            vcr,  # VCR - calculated value
+            f'=IFERROR(C{row}/E{row},0)',  # VCR: Actual Impression / Complete Views
             clicks,
-            ctr,  # CTR - calculated value
+            f'=IFERROR(G{row}/C{row},0)',  # CTR: Clicks / Actual Impressions
             '-' if is_amount_dash else None,
         ]
 
@@ -444,7 +429,7 @@ class ReportGenerator:
         ]
 
         for idx, value in enumerate(values, start=2):
-            self._set_cell(
+            cell = self._set_cell(
                 row,
                 idx,
                 value,
@@ -454,6 +439,9 @@ class ReportGenerator:
                 border=self.THIN_BORDER,
                 number_format=formats[idx - 2],
             )
+            # Ensure formulas are stored as formulas, not text
+            if isinstance(value, str) and value.startswith('='):
+                cell.data_type = 'f'
 
         self.current_row += 1
 
