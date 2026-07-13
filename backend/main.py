@@ -55,36 +55,48 @@ async def upload_files(files: list[UploadFile] = File(...)):
             is_template = 'template' in file.filename.lower()
             
             if is_template:
-                uploaded_files['template'] = {
-                    'filename': file.filename,
-                    'path': temp_path
-                }
+                # For template, just check if it has the required sheet
+                try:
+                    template_metadata = ExcelParser.parse_template_file(temp_path)
+                    uploaded_files['template'] = {
+                        'filename': file.filename,
+                        'path': temp_path
+                    }
+                except Exception as template_error:
+                    errors.append(f"{file.filename}: Template validation failed - {str(template_error)}")
             else:
                 # Try to parse filename to extract audience/burst
                 try:
                     audience, burst = ExcelParser.parse_filename(file.filename)
                     label = f"{audience} - Burst {burst}"
                     
-                    if 'inputs' not in uploaded_files:
-                        uploaded_files['inputs'] = []
-                    
-                    uploaded_files['inputs'].append({
-                        'filename': file.filename,
-                        'path': temp_path,
-                        'label': label,
-                        'audience': audience,
-                        'burst': burst
-                    })
+                    # Validate the file has required sheets
+                    try:
+                        campaign_data = ExcelParser.parse_input_file(temp_path, "")
+                        
+                        if 'inputs' not in uploaded_files:
+                            uploaded_files['inputs'] = []
+                        
+                        uploaded_files['inputs'].append({
+                            'filename': file.filename,
+                            'path': temp_path,
+                            'label': label,
+                            'audience': audience,
+                            'burst': burst
+                        })
+                    except Exception as parse_error:
+                        errors.append(f"{file.filename}: Failed to parse Excel content - {str(parse_error)}")
                 except Exception as e:
-                    errors.append(f"{file.filename}: {str(e)}")
+                    errors.append(f"{file.filename}: Filename doesn't match expected pattern (Audience_Burst_N) - {str(e)}")
         
         except Exception as e:
             errors.append(f"{file.filename}: {str(e)}")
     
     return {
-        'success': len(errors) == 0 or len(uploaded_files) > 0,
+        'success': len(errors) == 0 and len(uploaded_files) > 0,
         'uploadedFiles': uploaded_files,
-        'errors': errors
+        'errors': errors,
+        'message': 'Upload successful' if len(errors) == 0 and len(uploaded_files) > 0 else 'Upload completed with errors'
     }
 
 @app.post("/api/generate-report")
@@ -98,17 +110,21 @@ async def generate_report(request: GenerateReportRequest):
             )
         
         # Validate files exist
+        missing_files = []
         for file_path in request.input_files:
             if not os.path.exists(file_path):
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Input file not found: {file_path}"
-                )
+                missing_files.append(file_path)
+        
+        if missing_files:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Input files not found: {', '.join(missing_files)}. Make sure to upload files first."
+            )
         
         if not os.path.exists(request.template_file):
             raise HTTPException(
                 status_code=400,
-                detail=f"Template file not found: {request.template_file}"
+                detail=f"Template file not found: {request.template_file}. Make sure to upload a template file first."
             )
         
         selected_platform = request.platform or request.selectedPlatform
@@ -125,6 +141,12 @@ async def generate_report(request: GenerateReportRequest):
                     status_code=400,
                     detail=f"Error parsing file {os.path.basename(file_path)}: {str(e)}"
                 )
+        
+        if not campaigns:
+            raise HTTPException(
+                status_code=400,
+                detail="No valid campaign files were parsed"
+            )
         
         # Parse template
         try:
