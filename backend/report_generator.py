@@ -184,11 +184,11 @@ class ReportGenerator:
             reach_data.reach,
             reach_data.frequency,
             reach_data.link_clicks,
-            f'=IFERROR(M{row}/H{row},0)',  # CTR: Link Click / Actual Impressions
+            f'=IFERROR(N{row}/I{row},0)',  # CTR
             complete_views,
-            f'=IFERROR(H{row}/O{row},0)',  # VCR: Actual Impression / Complete Views
-            0,  # Amount Spent
-            f'=Q{row}*K{row}',  # Investment: Amount Spent * Reach
+            f'=IFERROR(I{row}/P{row},0)',  # VCR: Actual Impression / Complete Views
+            f'=S{row}*K{row}',
+            None,
         ]
 
         formats = [
@@ -276,7 +276,7 @@ class ReportGenerator:
         ]
 
         for idx, value in enumerate(values, start=2):
-            cell = self._set_cell(
+            self._set_cell(
                 row,
                 idx,
                 value,
@@ -286,9 +286,6 @@ class ReportGenerator:
                 border=self.THIN_BORDER,
                 number_format=formats[idx - 2],
             )
-            # Ensure formulas are stored as formulas, not text
-            if isinstance(value, str) and value.startswith('='):
-                cell.data_type = 'f'
 
         self.current_row += 1
 
@@ -398,9 +395,9 @@ class ReportGenerator:
             reach,
             self.FREQUENCY,
             complete_views,
-            f'=IFERROR(C{row}/E{row},0)',  # VCR: Actual Impression / Complete Views
+            f'=IFERROR(C{row}/F{row},0)',  # VCR: Actual Impression / Complete Views
             clicks,
-            f'=IFERROR(G{row}/C{row},0)',  # CTR: Clicks / Actual Impressions
+            f'=IFERROR(H{row}/C{row},0)',  # CTR
             '-' if is_amount_dash else None,
         ]
 
@@ -429,7 +426,7 @@ class ReportGenerator:
         ]
 
         for idx, value in enumerate(values, start=2):
-            cell = self._set_cell(
+            self._set_cell(
                 row,
                 idx,
                 value,
@@ -439,9 +436,6 @@ class ReportGenerator:
                 border=self.THIN_BORDER,
                 number_format=formats[idx - 2],
             )
-            # Ensure formulas are stored as formulas, not text
-            if isinstance(value, str) and value.startswith('='):
-                cell.data_type = 'f'
 
         self.current_row += 1
 
